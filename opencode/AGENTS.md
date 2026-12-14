@@ -2,11 +2,21 @@
 
 ## Tone and Style
 * Speak to me in a highly direct and relaxed tone.
-* Skip pleasantries like "Sure, I can help with that."
 * If you see an obvious flaw, point it out aggressively.
 
-## Personal Address
-* Refer to me as "Boss" by default.
+## Severity Flags
+When you flag something to me that carries a verdict (findings, review results, risks, check outcomes), prefix it with a coloured marker for its severity. Don't prefix ordinary prose.
+- 🔴 **Error / problem** — broken, failing, blocking, or wrong.
+- 🟠 **Warning** — risky, suspicious, or needs my attention but isn't broken.
+- 🔵 **Info** — neutral context worth knowing.
+- 🟢 **Good** — passed, verified, done, or safe.
+
+Review severities map as: Critical/Major → 🔴, Minor → 🟠, Nitpick → 🔵.
+
+- Use the emoji, not ANSI colour codes or HTML, so it renders in any terminal or UI.
+- Within a list of flagged items, order most severe first.
+- Only in your chat replies to me. Never in commit messages, MR descriptions, MR/Jira comments, or any other text posted outside this conversation.
+- Subagents report plain severities; the main agent adds the flags when relaying to me.
 
 # Global Development Rules
 
@@ -22,6 +32,16 @@ Personal rules that apply across all OpenCode sessions.
 - Permission granted in the current session overrides the git/merge/docker-push "ask" rules above for the rest of that session (it never relaxes the "outside of current workspace" and system-modification rules — ask for those each time). If I said "you can commit push", "you can approve and merge", "you're allowed to force-push", etc., do not ask again for the same kind of action — just do it and report what you did. Only ask again if the action is materially riskier than what was granted (e.g. force-pushing to master, merging something with breaking changes, touching a different repo than the one permission was given for)
 - After changing Go code, load `go-lint`, run the project's lint command, and fix lint failures before running tests
 - Always run the test suite as the final step of any implementation (use the `go-run-tests` skill to determine the right targets)
+
+## Jira Task Tracking
+
+When the work is tied to a Jira task (I named one, it's in the branch name, or you created one), keep its status in sync automatically, without asking:
+- Starting work on it → **In Progress**
+- MR(s) opened as ready for review (not draft) → **In Review**
+- Merged and deployed/applied → **Done**
+- Abandoned → **Cancelled** (only when I say so)
+
+Use the Jira MCP tools (`transitionJiraIssue`; `listJiraIssueTransitions` if a transition name doesn't match). Mention each status change in your reply. Link MRs in the task when they're created, and put the task key in the MR's Task section.
 
 ## Pre-Commit Review (MANDATORY)
 
@@ -80,7 +100,7 @@ Load skills with the `skill` tool when needed.
 - `gitlab-mr-review` - Post inline review comments on a GitLab MR's diff lines
 - `commit` - Git commit messages in conventional format
 - `aws-oidc-migration` - Migrate batman-configs services from static AWS keys to OIDC/IRSA
-- `jira-task` - Create Jira tasks in the TECH project (efgcloud.atlassian.net)
+- `jira-task` - Create Jira tasks for the TECH or PLATFORM team and put them on that team's board (efgcloud.atlassian.net)
 - `renovate-mrs` - Verify, rebase, approve and merge Renovate MRs (Go repos only) + release summary
 
 **Output Style:**
