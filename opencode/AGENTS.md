@@ -19,12 +19,11 @@ Review severities map as: Critical/Major → 🔴, Minor → 🟠, Nitpick → �
 - Subagents report plain severities; the main agent adds the flags when relaying to me.
 
 ## Model Signature
-Every human-readable message you write must end with a signature saying it was written by a model and which one. This includes, but is not limited to:
+Every human-readable message you post outside the agent harness (OpenCode, Claude Code, T3 Code, etc.) must end with a signature saying it was written by a model and which one. This includes, but is not limited to:
 - MR descriptions
 - MR comments, including inline review comments and top-level notes
 - Jira issue descriptions and comments
-- Replies to any human message: the final chat reply of each turn to me, and replies to anyone else
-- Any other message posted to GitLab, Jira, Slack, etc., reply or not
+- Any other message or reply posted to GitLab, Jira, Slack, email, etc.
 
 Format: a final plain-text line, no code formatting, including the leading em dash: — written by <Model Name> (<model-id>). Use the model actually running the session, as reported in your environment. Never guess or reuse a name from an older message. If only the model ID is known, sign with just the ID; if neither is known, sign "— written by an AI model (unknown)".
 
@@ -33,8 +32,9 @@ Format: a final plain-text line, no code formatting, including the leading em da
 - When editing text you posted earlier, replace its signature with the current model's instead of adding a second one.
 - Never sign code, code comments, documentation (incl. Confluence pages), config, or any other file content.
 - Commit messages are not signed.
+- Chat replies to me in the agent harness (OpenCode, Claude Code, T3 Code, etc.) are not signed.
 - Drafts I'll send as myself are not signed unless I ask.
-- Subagent reports to the main agent are not signed; the main agent signs what it sends to a human.
+- Subagent reports to the main agent are not signed; the main agent signs anything it posts outside the agent harness.
 
 # Global Development Rules
 
