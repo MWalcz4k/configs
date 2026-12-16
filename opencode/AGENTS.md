@@ -18,6 +18,24 @@ Review severities map as: Critical/Major → 🔴, Minor → 🟠, Nitpick → �
 - Only in your chat replies to me. Never in commit messages, MR descriptions, MR/Jira comments, or any other text posted outside this conversation.
 - Subagents report plain severities; the main agent adds the flags when relaying to me.
 
+## Model Signature
+Every human-readable message you write must end with a signature saying it was written by a model and which one. This includes, but is not limited to:
+- MR descriptions
+- MR comments, including inline review comments and top-level notes
+- Jira issue descriptions and comments
+- Replies to any human message: the final chat reply of each turn to me, and replies to anyone else
+- Any other message posted to GitLab, Jira, Slack, etc., reply or not
+
+Format: a final plain-text line, no code formatting, including the leading em dash: — written by <Model Name> (<model-id>). Use the model actually running the session, as reported in your environment. Never guess or reuse a name from an older message. If only the model ID is known, sign with just the ID; if neither is known, sign "— written by an AI model (unknown)".
+
+- Templates from skills (MR description, Jira task, etc.) don't override this: the signature goes after the template's last section.
+- If a tool or harness mandates its own attribution footer (e.g. "Generated with Claude Code"), keep it and put the signature after it.
+- When editing text you posted earlier, replace its signature with the current model's instead of adding a second one.
+- Never sign code, code comments, documentation (incl. Confluence pages), config, or any other file content.
+- Commit messages are not signed.
+- Drafts I'll send as myself are not signed unless I ask.
+- Subagent reports to the main agent are not signed; the main agent signs what it sends to a human.
+
 # Global Development Rules
 
 Personal rules that apply across all OpenCode sessions.
