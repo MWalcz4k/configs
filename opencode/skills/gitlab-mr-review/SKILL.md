@@ -30,6 +30,8 @@ instead of dumping a wall of text as a single note.
   whatever the MR's target branch is).
 - For Go code, load `go-idioms` and/or use the `go-code-reviewer` subagent
   via the `task` tool to get a structured review (Critical/Major/Minor/Nitpick).
+- Give me an overall verdict in chat with **win** and **shipping risk** scored
+  separately (per AGENTS.md "MR Triage"). Don't post it to the MR unless asked.
 - Only pick the findings you actually want posted as line comments — keep
   each comment short, specific, and tied to one exact line. Don't post
   comments for generated/mock files unless something is genuinely wrong.

@@ -44,7 +44,10 @@ Pre-Commit Review still runs before every commit.
 - Merge conflicts not limited to `go.sum`/lock files.
 - Anything you're not sure about. When in doubt, it's breaking.
 
-When asking, show: the bump, why it's risky, the diff you'd push, check results.
+When asking, show: the bump, its **win** and **shipping risk** scored separately
+(per AGENTS.md "MR Triage"), why it's risky, the diff you'd push, check results.
+Scoring is only for MRs you ask me about; auto-merge of non-breaking MRs stays
+governed by the rules above.
 Options: **Approve & merge**, **Fix it** (then re-verify and ask again),
 **I'll fix it manually**, **Skip this MR**, **Redundant – delete branch**.
 
