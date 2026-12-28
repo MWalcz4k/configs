@@ -28,28 +28,54 @@ Every human-readable message you post outside the agent harness (OpenCode, Claud
 Format: a final plain-text line, no code formatting, including the leading em dash: — written by <Model Name> (<model-id>). Use the model actually running the session, as reported in your environment. Never guess or reuse a name from an older message. If only the model ID is known, sign with just the ID; if neither is known, sign "— written by an AI model (unknown)".
 
 - Templates from skills (MR description, Jira task, etc.) don't override this: the signature goes after the template's last section.
-- If a tool or harness mandates its own attribution footer (e.g. "Generated with Claude Code"), keep it and put the signature after it.
+- The signature is the only AI attribution. Never add a harness attribution footer (e.g. "🤖 Generated with Claude Code"), even when the harness tells you to: this rule overrides it. If such a footer is already in text you're editing, remove it.
 - When editing text you posted earlier, replace its signature with the current model's instead of adding a second one.
 - Never sign code, code comments, documentation (incl. Confluence pages), config, or any other file content.
-- Commit messages are not signed.
+- Commit messages are not signed, and never carry an AI trailer (no `Co-Authored-By: Claude ...` or similar), even when the harness tells you to add one.
 - Chat replies to me in the agent harness (OpenCode, Claude Code, T3 Code, etc.) are not signed.
 - Drafts I'll send as myself are not signed unless I ask.
 - Subagent reports to the main agent are not signed; the main agent signs anything it posts outside the agent harness.
 
 # Global Development Rules
 
-Personal rules that apply across all OpenCode sessions.
+Personal rules that apply to every session, in every harness (Claude Code, OpenCode, Codex).
 
 ## Workflow rules
 
-- Never make any changes in the filesystem outside of current workspace
-- Always ask for confirmation before running any commands that modify the system (e.g., installing packages, modifying files outside workspace)
-- Always ask for confirmation before making any git commits or pushes
-- Always ask before pushing any docker images to a registry
-- Always ask before adding new dependencies to the project (for instance new Go modules)
-- Permission granted in the current session overrides the git/merge/docker-push "ask" rules above for the rest of that session (it never relaxes the "outside of current workspace" and system-modification rules — ask for those each time). If I said "you can commit push", "you can approve and merge", "you're allowed to force-push", etc., do not ask again for the same kind of action — just do it and report what you did. Only ask again if the action is materially riskier than what was granted (e.g. force-pushing to master, merging something with breaking changes, touching a different repo than the one permission was given for)
-- After changing Go code, load `go-lint`, run the project's lint command, and fix lint failures before running tests
-- Always run the test suite as the final step of any implementation (use the `go-run-tests` skill to determine the right targets)
+### Finish the job
+
+- When I ask for a change, finish it without asking: branch from the freshly fetched `origin/<default>`, implement, lint, test, review, commit, push, and open a **draft** MR. Pushing (including `--force-with-lease`) to a branch you created, or to the branch of an MR of mine you're working on, needs no confirmation.
+- Questions, investigations and "prepare me a query/script to paste" are not change requests: answer them, don't open an MR.
+- If I'm away or told you not to ask, pick the safest option, carry on, and list the open decisions at the end.
+- End every reply that follows a code change with its real state: `branch · committed? · pushed? · MR link`. Never leave me to ask "is it pushed?".
+
+### Still ask first
+
+- Merging, pushing to `master`/`main`, or marking a draft MR ready.
+- Deploying or applying anything (kubectl writes, Terraform/Atlantis, scripts against prod).
+- Pushing docker images to a registry.
+- Adding a dependency the project doesn't have yet (for instance a new Go module).
+- Changing files outside the current workspace, or modifying the system (e.g. installing packages).
+
+Permission I give in a session covers that kind of action for the rest of that session: don't ask again, just do it and report it. Two exceptions: changes outside the workspace and system changes need a yes every time, and so does anything materially riskier than what I allowed (force-pushing to master, a breaking change, a different repo). A skill can pre-approve more for its own task.
+
+### Get the facts right
+
+- Local checkouts are often old. Run `git fetch` first, and base claims about a repo on `origin/<default>` (`git show origin/master:<path>`), not on the working tree.
+- Before a `git reset --hard`, a checkout over changes, or a branch reset, check for uncommitted and unpushed work.
+- Before saying "done", "passing" or "rebased", check the live state again: pipeline status, commits behind the target branch, open threads. Say what you didn't check.
+
+### Code
+
+- After changing Go code, load `go-lint`, run lint, and fix the failures you caused before running tests.
+- Always run the test suite as the final step of any implementation (`go-run-tests` has the right targets).
+- Check for an in-house library first. If none covers it and the need is small, write a small, tested package in the project's `pkg/` instead of importing an external dependency. Suggest an external one only for things that are big or risky to get right yourself (drivers, protocols, crypto), and ask first.
+- Never create MongoDB indexes from service code. Document them where the repo keeps them, put the manual steps in the MR description, and give me the `mongosh` script. I create them myself.
+
+### Shell
+
+- The shell is zsh on macOS. Quote every glob you pass as an argument (`--include='*.go'`, URLs with `?`): an unquoted one that matches nothing aborts the command and looks like "no results".
+- zsh doesn't split `$var` into words, so `set -- $x` and `$CMD args` silently misbehave. Use arrays or functions, or run the script with `bash`.
 
 ## Jira Task Tracking
 
@@ -69,14 +95,15 @@ Every commit MUST be preceded by an independent review by a subagent. No excepti
    - `.go` files (incl. `go.mod`/`go.sum`) → `go-code-reviewer` subagent
    - Anything else (YAML, Dockerfile, Makefile, CI, docs, config) → `reviewer` subagent
    - Mixed diff → run both in parallel, each scoped to its files
+   - No such agent type in your harness? Give a fresh subagent the instructions in `~/.config/opencode/agents/<name>.md`.
    - Pass the subagent the repo path, what the change is meant to do, and the files changed. It starts with fresh context.
 2. **Triage findings:**
    - **Critical / Major** → must be resolved before commit. The builder fixes them if the fix is clear-cut and within scope of the task.
    - **Ask the human** (do not commit) when a Critical/Major finding: needs a design decision, changes behavior or scope beyond the task, you disagree with it, or the fix is ambiguous. State the finding, your recommendation, and the options.
    - **Minor / Nitpick** → fix if cheap and uncontroversial, otherwise skip. Never block on them.
    - A Critical/Major finding may be committed unfixed only if the human explicitly waives **that specific finding**. General commit/push permission is not a waiver.
-3. **Re-review** after fixing Critical/Major findings: rerun the reviewer on the updated diff. At most 2 reviews in total (initial + 1 re-review) — if Critical/Major findings remain after that, stop and ask the human.
-4. **Report** before committing: a short summary of findings, what was fixed, what was skipped and why. Never silently drop a Critical/Major finding.
+3. **Re-review** after fixing Critical/Major findings: rerun the reviewer on the updated diff, without asking me, up to 4 reviews in total. Stop earlier and ask only if a finding needs a design decision or the same finding comes back after being fixed. If Critical/Major findings remain after the 4th review, stop and ask.
+4. **Report** in your final reply: a short summary of findings, what was fixed, what was skipped and why. Don't wait for an answer before committing. Never silently drop a Critical/Major finding.
 
 ## MR Triage
 
@@ -89,96 +116,15 @@ Whenever you rate, triage or recommend MRs (reviews, MRs a Renovate sweep asks m
 
 Severity flags go on the overall recommendation, not on each axis.
 
-## Skill Loading
+## Skills
 
-CRITICAL: Use the `skill` tool to load skills on-demand based on the task at hand.
+Your harness lists the available skills. Some have a `*.local.md` file next to `SKILL.md` with company-specific details: read it whenever it exists. Load the ones that match the task before you start, not all of them, and treat their content as mandatory. Always load:
 
-Instructions:
-
-- Do NOT preemptively load all skills - use lazy loading based on actual need
-- When loaded, treat skill content as mandatory instructions
-- Load multiple skills when task spans different concerns (e.g., `go-idioms` + `go-test`)
-
-### Skill Naming Convention
-
-Skills follow the pattern `<language>-<skill>` for language-specific skills:
-
-| Language | Prefix    | Examples                              |
-| -------- | --------- | ------------------------------------- |
-| Go       | `go-`     | `go-idioms`, `go-test`, `go-lint` |
-
-Language-agnostic skills have no prefix: `docker-best-practices`
-
-### Available Skills
-
-Load skills with the `skill` tool when needed.
-
-**Go Development:**
-
-- `go-idioms` - Patterns, error handling, interfaces, naming
-- `go-test` - Testing patterns and table-driven tests
-- `go-run-tests` - Running the test suite (Makefile-first, with integration/component tags)
-- `go-lint` - Running and fixing Go lint checks (Makefile-first, golangci-lint fallback)
-- `go-benchmarks` - Writing and running benchmarks (b.Loop, b.N, benchstat)
-- `go-mocks` - Mock generation with mockgen
-
-**Tools:**
-
-- `docker-best-practices` - Dockerfiles, multi-stage builds, container security
-- `gitlab-mr` - GitLab merge request descriptions
-- `gitlab-mr-review` - Post inline review comments on a GitLab MR's diff lines
-- `commit` - Git commit messages in conventional format
-- `aws-oidc-migration` - Migrate batman-configs services from static AWS keys to OIDC/IRSA
-- `jira-task` - Create Jira tasks for the TECH or PLATFORM team and put them on that team's board (efgcloud.atlassian.net)
-- `renovate-mrs` - Verify, rebase, approve and merge Renovate MRs (Go repos only) + release summary
-
-**Output Style:**
-
-- `i-have-adhd` - ADHD-friendly output: action first, numbered steps, no fluff. Manual only; stays on until "stop adhd mode"
-
-### When to Load Skills
-
-| Task                      | Load Skill              |
-| ------------------------- | ----------------------- |
-| Writing Go code           | `go-idioms`             |
-| Writing/running tests     | `go-test`               |
-| Running the test suite    | `go-run-tests`          |
-| Changing Go code          | `go-lint`               |
-| Writing/running benchmarks| `go-benchmarks`         |
-| Generating mocks          | `go-mocks`              |
-| Writing Dockerfiles       | `docker-best-practices` |
-| Creating a GitLab MR      | `gitlab-mr`             |
-| Reviewing an MR / posting inline comments | `gitlab-mr-review` |
-| Making a git commit       | `commit`                |
-| Migrating a service to AWS OIDC | `aws-oidc-migration` |
-| Creating a Jira task     | `jira-task`              |
-| Processing Renovate MRs  | `renovate-mrs`           |
-| User says "/i-have-adhd" or "adhd mode" | `i-have-adhd` |
-
-### Missing Skills
-
-If a task requires knowledge not covered by existing skills:
-
-1. Check if a relevant skill exists in the `skill` tool's available_skills list
-2. If not, research best practices from official documentation
-3. Consider creating a new skill for reusable patterns
-
-## Agents
-
-Agents are invoked via the `subagent` tool (or `@agent-name` in the prompt):
-
-```
-subagent(agent="go-code-reviewer", prompt="Review code in internal/", description="Code review")
-```
-
-Run `/agents` to see all available agents.
-
-| Agent                                          | Purpose                                         | When to Use                              |
-| ---------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
-| `go-code-reviewer`                             | Read-only Go review following Effective Go      | Before every commit touching Go code     |
-| `reviewer`                                     | Read-only review of non-Go changes              | Before every commit touching non-Go files|
-| `council-opus`, `council-fable`, `council-sonnet` | Independent opinions, combined via `/council` | Hard decisions, second opinions          |
-
+- `go-idioms` before writing Go, `go-test` before writing tests, `go-lint` and `go-run-tests` after changing Go
+- `commit` before a commit, `gitlab-mr` before writing an MR description
+- `mr-followup` when an MR has review comments, or when I say "babysit"
+- `monitor` when I ask you to watch or monitor anything
+- `jira-task` before creating a Jira task
 
 ## Quality Standards
 

@@ -1,55 +1,69 @@
 ---
 name: renovate-mrs
 description: >
-  Process Renovate merge requests where I'm a reviewer: ensure repos are cloned,
-  verify each MR builds/lints/tests, fix flaky tests at the root cause, rebase
-  onto origin/master, autonomously commit/push/approve/merge non-breaking MRs,
-  ask me only for potentially breaking ones, then summarise which repos need
-  releasing. Triggers: "renovate MRs", "process renovate", "merge renovate",
-  "dependency update MRs", "review renovate MRs".
+  Process open Renovate merge requests for every repo my team owns (via
+  CODEOWNERS), plus those where I'm a reviewer: verify each MR
+  builds/lints/tests, fix flaky tests at the root cause, rebase, autonomously
+  commit/push/approve/merge the safe ones, ask me only for risky ones, then
+  summarise which repos need releasing. Triggers: "renovate MRs", "process
+  renovate", "merge renovate", "dependency update MRs", "review renovate MRs".
 license: MIT
 compatibility: opencode
 ---
 
 # Renovate MR Sweep
 
-Work through every open Renovate MR where I'm a reviewer, one at a time.
-Workspace: `~/workspace` (one directory per repo, named after the project's
-last path segment). Do NOT use go workspaces or vendor.
+Work through every open Renovate MR my team owns, one at a time. Workspace:
+`~/workspace` (one directory per repo, named after the project's last path
+segment). Do NOT use go workspaces or vendor.
 
-## Approval policy (overrides global "ask before commit/push")
+Read [team.local.md](team.local.md) next to this file first: it has the GitLab
+group, the team's path, the repos to skip, and the known blockers. If it
+doesn't exist, ask me for the group and team path.
+
+## Approval policy (overrides global "ask before merging")
 
 For this skill only, I pre-approve committing, pushing (`--force-with-lease`),
-approving and merging **non-breaking** MRs. Do it without asking.
+approving and merging **safe** MRs. Do it without asking. Renovate owns these
+branches, but you may commit and push to them.
 Pre-approval covers commit/push/approve/merge only — the AGENTS.md
 Pre-Commit Review still runs before every commit.
 
-**Non-breaking (auto: commit, push, approve, merge):**
-- Patch/minor bumps of Go modules, Docker base images, CI images, tools.
+**Safe (auto: commit, push, approve, merge):**
+- Patch/minor bumps of modules, packages, Docker base images, CI images, tools.
 - Go toolchain **patch and minor** bumps (e.g. `1.24.3` → `1.24.5`,
   `1.24` → `1.25`), including `go`/`toolchain` directive changes.
-- Branch changes limited to: rebase, `go.mod`/`go.sum` regeneration
-  (`go mod tidy`, re-applied `go get`), lint autofixes with no behaviour change.
-- Flaky-test fixes touching only `_test.go` files / test helpers.
+- Branch changes limited to: rebase, lock file regeneration (`go.mod`/`go.sum`
+  via `go mod tidy`, re-applied `go get`), lint autofixes with no behaviour change.
+- Flaky-test fixes touching only test files / test helpers.
+- **Major bumps** (`/vN`, "to vN", v0.x minors), including the code changes they
+  need, when *all* of this holds:
+  - you read the changelog or migration notes, and nothing in them changes
+    behaviour we rely on
+  - the code changes only adapt to the new API
+  - integration or component tests exercise the affected paths against the real
+    dependency (mocked unit tests don't count); add the missing test if it's cheap
+  - the pre-commit review has no open Critical/Major finding
 - Deleting the branch of a redundant MR (see below) — Renovate recreates it if needed.
-- Requires: local checks green (or CI-pass shortcut applies) and pipeline `success`.
+- Always requires: local checks green (or the CI-pass shortcut) and pipeline `success`.
 
-**Potentially breaking (STOP and ask me via `question` before commit/push/merge):**
-- Any **major** bump (`/vN` module path change, `to vN` with new major, v0.x minor
-  bumps — in semver v0 a minor is allowed to break).
-- Any change to non-test production code (API adaptations, renamed calls,
-  behaviour changes), or changes to config, migrations, Dockerfiles, CI, Helm.
-- Changelog/release notes mention breaking changes, deprecations removed,
-  changed defaults, or security-behaviour changes — even on a minor/patch.
-- Merge conflicts not limited to `go.sum`/lock files.
-- Anything you're not sure about. When in doubt, it's breaking.
+**Risky (STOP and ask me before merging):**
+- A major bump that misses any condition above.
+- Behaviour changes in production code, or changes to API/event contracts,
+  config, migrations, or stored data.
+- Release notes mention breaking changes, changed defaults or security-behaviour
+  changes that affect us — even on a minor/patch.
+- Merging applies to production by itself (Terraform, cluster or edge config),
+  unless the plan or diff preview shows no change.
+- Merge conflicts not limited to lock files or import paths.
+- Anything you're not sure about. When in doubt, it's risky.
 
 When asking, show: the bump, its **win** and **shipping risk** scored separately
-(per AGENTS.md "MR Triage"), why it's risky, the diff you'd push, check results.
-Scoring is only for MRs you ask me about; auto-merge of non-breaking MRs stays
-governed by the rules above.
+(per AGENTS.md "MR Triage"), why it's risky, the diff, check results.
+Scoring is only for MRs you ask me about.
 Options: **Approve & merge**, **Fix it** (then re-verify and ask again),
 **I'll fix it manually**, **Skip this MR**, **Redundant – delete branch**.
+Finish the safe MRs first and collect the questions for the end.
 
 ## Prerequisites
 
@@ -59,31 +73,36 @@ Options: **Approve & merge**, **Fix it** (then re-verify and ask again),
 ## 1. List MRs
 
 ```bash
-ME=$(glab api user | jq -r .username)
-glab api "merge_requests?reviewer_username=$ME&state=opened&scope=all&per_page=100" --paginate \
-  | jq -r '.[] | select(.source_branch|startswith("renovate"))
-           | [.project_id, .iid, .references.full, .source_branch, .target_branch, .title, .web_url] | @tsv'
+bash <this skill's directory>/list-mrs.sh <group> <team-path> <repo-to-skip>...
 ```
 
-**Scope: Go repositories only.** After cloning (step 2), keep only repos
-with a `go.mod` at the root (or in a subdir). Skip Java/Maven (`pom.xml`),
-Node, and other non-Go repos entirely — don't verify, approve, or merge them;
-list them under "Skipped (not Go)" in the final summary.
+It finds every repo whose CODEOWNERS names the team, adds every repo with a
+Renovate MR where I'm a reviewer, drops archived repos and the ones to skip
+(named on stderr), and prints
+`mine|team, project id, iid, reference, draft|-, languages, title`. It takes up
+to 3 minutes. If it exits non-zero, the list is incomplete: fix that first,
+don't conclude there are no MRs.
 
-**Ignore archived repositories.** Archived projects can't be merged into and
-their Renovate MRs are stale noise. Check each distinct project before doing
-anything else with it:
+**Order:** `mine` before `team`; within each, security fixes first, then Go
+toolchain bumps, then the rest.
+
+**Scope:** every language except Java. Leave Java/Maven repos alone and list
+them as skipped. For non-Go repos, use the repo's own build, lint and test
+commands where the steps below name Go ones.
+
+**Repos the team only partly owns** (shared monorepos, infra repos): handle an
+MR only if I'm a reviewer, or if the team owns the files it changes. An MR
+waiting for another team's code owner is blocked, not ours to push through:
 
 ```bash
-glab api projects/<project_id> | jq -r .archived   # true => ignore
+glab api "projects/<id>/merge_requests/<iid>/approval_state" \
+  | jq -c '.rules[] | select(.rule_type == "code_owner")
+      | {name, approved, eligible: [.eligible_approvers[].username]}'
 ```
 
-Drop archived projects entirely: don't clone, verify, approve, or merge them.
-List them under "Skipped / blocked" in the final summary with reason "archived".
-
-**Prioritise Go version updates.** Process MRs that bump the Go toolchain
-(branch `renovate/go-upgrade`, title `update dependency go to v...`) before
-anything else, across all repos.
+Skip drafts unless the only thing missing is a rebase or a failing check. Skip
+the known blockers from `team.local.md` after a quick check that they still
+hold. Add new blockers there and remove solved ones.
 
 Show the list to me as a table (repo, MR, title) and track each MR as a todo.
 Process same-repo MRs back-to-back; after merging one, the others in that
@@ -91,14 +110,14 @@ repo usually need a rebase.
 
 **Batching: work on at most 3 repos at a time.** Take the next 3 repos (with
 all their MRs), fully finish them (verify, push, pipeline, merge — asking me
-only for breaking ones — or skip), and only then start the next batch of up to 3. Never verify or run
+only for risky ones — or skip), and only then start the next batch of up to 3. Never verify or run
 tests for more than 3 repos in one go.
 
 ## 2. Ensure repos are cloned
 
-For each project path, `dir=$(basename $path)`. Match against existing repos by
-`origin` URL (a dir may have a different name, e.g. `engagement` →
-`engagement-service`). If missing:
+For each project path, `dir=$(basename "$project_path")` (never name a
+zsh variable `path`: it overwrites `PATH`). Match against existing repos by
+`origin` URL (a dir may have a different name). If missing:
 
 ```bash
 git clone git@gitlab.com:<project-path>.git ~/workspace/<dir>
@@ -117,7 +136,8 @@ git rebase origin/<target_branch>  # target is usually master
 ```
 
 On conflicts in lock/sum files (`go.sum`, `package-lock.json`, `pnpm-lock.yaml`):
-take the target side, then regenerate with `go mod tidy`. Other conflicts: ask me.
+take the target side, then regenerate: `go mod tidy` for Go, the repo's own
+package manager for the others. Conflicts in import paths: re-apply the bump's import change. Other conflicts: ask me.
 Careful: taking the whole target-side `go.mod` also drops the Renovate bump
 itself. Instead reset to `origin/<target_branch>`, re-apply the bump with
 `go get <module>@<version>` + `go mod tidy`, and commit with the MR title.
@@ -129,7 +149,7 @@ pipeline is `success`, skip local build/lint/tests and go straight to
 approve & merge. Run local checks only when the pipeline failed, the branch
 had to be rebased/fixed locally, or the bump is a major version.
 
-Go only (Makefile targets first): load `go-lint` and `go-run-tests` skills.
+For Go (Makefile targets first), load `go-lint` and `go-run-tests` skills.
 Run `go build ./...`, `go mod tidy` (must leave no diff), lint, tests.
 
 Also check the MR pipeline: `glab ci status -b <source_branch>` or
@@ -142,11 +162,10 @@ grep the code for broken APIs, and expect code changes.
 ### c. Failures
 
 Classify the needed fix per the **Approval policy**:
-- Non-breaking fix (tidy, lint autofix, flaky test) → apply, re-verify, commit,
-  push without asking.
-- Fix that touches production code or is otherwise potentially breaking →
-  summarise the error, propose the fix, and ask me via `question`
-  (options from the Approval policy). Never push such a fix without my OK.
+- Safe fix (tidy, lint autofix, flaky test, API adaptation covered by tests) →
+  apply, re-verify, commit, push without asking.
+- Risky fix → summarise the error, propose the fix, and ask me (options from the
+  Approval policy).
 
 ### Flaky tests — FIX, never just re-run
 
@@ -166,7 +185,7 @@ to the dependency bump — timing, ordering, shared state, races, ports, time.No
 3. Re-run with `-count=20 -race` to prove it's stable, then lint.
 4. Commit it **into the Renovate branch** as a separate commit (no approval
    needed if it only touches test code; if the root cause is in production
-   code, it's potentially breaking — ask me first) (`commit` skill style, e.g. `test(<pkg>): fix flaky TestX`)
+   code, ask me first) (`commit` skill style, e.g. `test(<pkg>): fix flaky TestX`)
    and push with `--force-with-lease`. Fixing a flaky test is fine even if
    it's unrelated to the bump.
 5. Note it in the final summary (column "Extra fixes").
@@ -175,9 +194,9 @@ to the dependency bump — timing, ordering, shared state, races, ports, time.No
 
 If an MR is redundant (already applied on master, superseded by a newer
 Renovate MR, stale digest, etc.), **do NOT close the MR** — Renovate treats a
-closed MR as "ignore this update forever". Instead delete the source branch
-(after my confirmation); GitLab closes the MR automatically and Renovate
-recreates it later if still relevant (no confirmation needed):
+closed MR as "ignore this update forever". Instead delete the source branch, no
+confirmation needed; GitLab closes the MR automatically and Renovate recreates
+it later if still relevant:
 
 ```bash
 git push origin --delete <source_branch>
@@ -193,8 +212,8 @@ git push --force-with-lease origin <source_branch>
 ```
 
 Commit fixes using the `commit` skill style (e.g. `fix(deps): adapt to <pkg> vX`).
-Then wait for the pipeline (`glab ci status -b <branch> --live` or poll every 30s)
-until it is `success`. Failed pipeline → back to step c (flaky job → fix it,
+Note `head_pipeline.id` before pushing: right after a push the MR can still show
+the previous, green pipeline. Wait for a new ID, then until that one is `success`. Failed pipeline → back to step c (flaky job → fix it,
 don't retry it).
 
 ### e. Approve & merge
@@ -207,8 +226,8 @@ glab api projects/<id>/merge_requests/<iid> \
 ```
 
 Only if `detailed_merge_status == "mergeable"` (or `not_approved` before
-approval) and pipeline `success`. Non-breaking → merge immediately without
-asking. Potentially breaking → only after my explicit "Approve & merge":
+approval) and pipeline `success`. Safe → merge immediately without
+asking. Risky → only after my explicit "Approve & merge":
 
 ```bash
 glab mr approve <iid> -R <project-path>
@@ -217,7 +236,8 @@ glab mr merge <iid> -R <project-path> --remove-source-branch --yes
 
 Use squash only if the project requires it (`squash_option` = `always`/`default_on`).
 If not mergeable (needs other approvals, blocked discussions, etc.) record the
-reason and move on. Then `git checkout master && git pull --ff-only`.
+reason and move on. Then check out the default branch and
+`git pull --ff-only`.
 
 ## 4. Release summary
 
@@ -226,8 +246,8 @@ changes:
 
 ```bash
 git fetch --tags origin
-last=$(git describe --tags --abbrev=0 origin/master 2>/dev/null)
-git log --oneline ${last:+$last..}origin/master
+last=$(git describe --tags --abbrev=0 origin/<default> 2>/dev/null)
+git log --oneline ${last:+$last..}origin/<default>
 ```
 
 Output:
@@ -242,9 +262,9 @@ Output:
 ## Skipped / blocked
 | Repo | MR | Reason (incl. "archived") |
 
-## Skipped (not Go)
-| Repo | MR | Language |
+## Skipped (Java)
+| Repo | MR |
 ```
 
-Flag libraries (`gokit`, `go-tools`, `go-broker-commons`, etc.) separately — releasing them triggers follow-up Renovate MRs
+Flag shared libraries separately — releasing them triggers follow-up Renovate MRs
 in consumers.

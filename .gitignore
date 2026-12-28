@@ -1,1 +1,3 @@
 .idea/*
+# Company-specific details stay on the machine
+*.local.*

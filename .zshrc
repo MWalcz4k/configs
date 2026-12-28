@@ -23,7 +23,7 @@ kubectlspace(){
   kubectl config set-context --current --namespace=$1
 }
 nicefiles () {
-  gci write --skip-generated --skip-vendor -s localmodule -s standard -s default -s 'prefix(go.efg-tech.gg,github.com/faceit,gitlab.com/eslfaceitgroup)'  $@ && gofmt -s -w $@
+  gci write --skip-generated --skip-vendor -s localmodule -s standard -s default  $@ && gofmt -s -w $@
 }
 
 # Aliases

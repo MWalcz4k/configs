@@ -32,6 +32,9 @@ Check whether **any** of these exact target names exist in the Makefile:
 | `e2e` | End-to-end tests |
 | `component-test` | Component tests |
 
+The repo's `AGENTS.md` wins if it names other gates. Some targets need a build
+first (for example `make build-test`) and most need Docker running.
+
 **If none of these targets exist → go to [Fallback](#fallback-no-makefile-or-no-test-targets).**
 
 ### Step 3 — Run targets
@@ -83,7 +86,8 @@ go test -tags=integration,component -race -count=1 ./...
 ```
 
 **Never omit `-tags=integration,component`** — tests gated behind those build
-tags will be silently skipped otherwise.
+tags will be silently skipped otherwise. Check which tags the repo really uses:
+`git grep -hE '^//go:build' -- '*_test.go' | sort -u`.
 
 ---
 

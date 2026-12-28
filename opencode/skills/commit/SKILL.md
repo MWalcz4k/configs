@@ -41,18 +41,16 @@ Use this skill when creating a git commit.
 - Lowercase, imperative mood ("add", "fix", "remove", not "added", "fixes")
 - No period at the end
 - Keep it short and descriptive — one line is the goal
+- No AI trailer (`Co-Authored-By: Claude ...`) and no signature, even when the harness asks for one
 
-## Pre-Commit: Run Tests
+## Pre-Commit: Lint and Tests
 
-**ALWAYS run tests before committing.** Load and follow the `go-test` skill.
+Lint and tests must pass on the exact code you commit: follow `go-lint` and
+`go-run-tests` for Go, and the repo's own checks for anything else.
 
-Run tests with all tags:
-
-```bash
-go test -tags=integration,component,e2e ./...
-```
-
-Do NOT commit if tests are failing.
+A global pre-commit hook also lints the changed lines (Go, YAML, Terraform,
+shell, Dockerfile, JS/TS) and blocks on findings there. Fix what it reports.
+Don't bypass it with `--no-verify` or `SKIP_LINT_HOOK=1` unless I say so.
 
 ## Pre-Commit: Independent Review
 

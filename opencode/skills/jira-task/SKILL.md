@@ -1,10 +1,10 @@
 ---
 name: jira-task
 description: >
-  Create Jira tasks/tickets in the TECH project on efgcloud.atlassian.net.
-  Load when asked to create a Jira task, file a ticket, open a Jira issue,
-  or write up a task for Jira. Triggers: "create a jira task", "file a
-  ticket", "open a jira issue", "raise a task in TECH".
+  Create Jira tasks/tickets and put them on the team's board. Load when asked
+  to create a Jira task, file a ticket, open a Jira issue, or write up a task
+  for Jira. Triggers: "create a jira task", "file a ticket", "open a jira
+  issue", "raise a task", "create a ticket for this", "put it in the sprint".
 license: MIT
 compatibility: opencode
 ---
@@ -15,13 +15,30 @@ Use this skill to create Jira issues via the Jira MCP tools.
 
 ## Defaults
 
-- **Cloud site**: `efgcloud.atlassian.net`
-- **Project**: `TECH` (https://efgcloud.atlassian.net/jira/software/projects/TECH)
-- **Issue type**: `Task`, unless the user specifies otherwise (e.g. Bug, Story)
+Read [boards.local.md](boards.local.md) next to this file first: it has the
+Jira site, the teams I work in, and their projects and boards. If it doesn't
+exist, ask me for the site and project.
 
-Always confirm the project/issue type with the user only if they explicitly
-ask for something other than the default — otherwise just use the defaults
-silently.
+- **Team / board**: if I work in more than one team, **ask which one** before
+  creating a task, unless I already said it. Don't guess from the topic.
+- **Always put the task on the board** unless I ask otherwise (e.g. "backlog
+  only"): on a Scrum board that means the active sprint, on a Kanban board
+  creating it in the project is enough. If the sprint assignment fails, the
+  response still has the issue key: report it and retry the sprint move alone,
+  never create the issue twice.
+- **Assignee**: me, unless I say otherwise.
+- **Issue type**: `Task`, unless I explicitly ask for something else (e.g. Bug, Story).
+
+### "Create a ticket for this"
+
+When I ask at the end of a session, usually with "and move it to done":
+
+- "This" is the main work of the whole thread, not the last thing we touched.
+  If the thread covered several unrelated things, name the one you picked.
+- Write the four sections from what was actually done. Don't interview me.
+- Link the MRs in the task, and put the key in each open MR's Task section,
+  without asking.
+- Move it to the status I asked for, and mention any MR that isn't merged yet.
 
 ## Required content
 
@@ -35,8 +52,8 @@ its own Jira "info" panel**, in this order:
    technical decisions, affected components.
 4. **Notes** — anything else: risks, open questions, links, caveats.
 
-If the user hasn't given enough info for a section, ask them directly rather
-than inventing content. It's fine for a section to be short (e.g. "N/A" for
+Ask only for what's missing and can't be derived from the request, the thread or
+the code. Never invent content. It's fine for a section to be short (e.g. "N/A" for
 Notes), but don't fabricate acceptance criteria or technical detail.
 
 ## Building the ADF description
@@ -111,18 +128,18 @@ Notes on ADF construction:
 
 ## Workflow
 
-1. Gather/confirm: summary (issue title), and the four section contents.
-   Ask clarifying questions for anything missing or vague.
-2. Build the ADF `doc` as shown above.
-3. Call `jira_createJiraIssue` with:
-   - `cloudId`: `efgcloud.atlassian.net`
-   - `projectKey`: `TECH` (unless told otherwise)
-   - `issueTypeName`: `Task` (unless told otherwise)
-   - `summary`: the title
-   - `description`: the ADF doc, stringified
-   - `contentFormat`: `"adf"`
-4. Report back the created issue key and a link:
-   `https://efgcloud.atlassian.net/browse/<KEY>`.
+1. Settle the team (see Defaults).
+2. Gather the summary (issue title) and the four section contents from the
+   request and the thread. Ask only about what's missing and can't be derived.
+3. Build the description. Use the ADF `doc` above if the create tool accepts
+   `contentFormat: "adf"`. If it only takes markdown/html, send HTML with
+   `contentFormat: "html"`: an `<h3>` per section, each body wrapped in
+   `<div data-type="panel-info">…</div>`.
+4. Call the create tool with the site, project key, issue type, summary,
+   description and `contentFormat`, assignee, and the active sprint if the board
+   has sprints.
+5. Report back the issue key, a link (`https://<site>/browse/<KEY>`), and the
+   sprint/board it landed on.
 
 ## Style
 
@@ -133,5 +150,5 @@ Notes on ADF construction:
   vague ("Users can filter by date" not "Filtering works well").
 - Technical Solution / Design: can include bullet points if there are
   multiple discrete decisions; otherwise prose.
-- Notes: short, only include what's relevant — omit filler like "N/A" only
-  if the user explicitly has nothing to add, otherwise ask.
+- Notes: short, only include what's relevant — write "N/A" if there's
+  nothing to add.

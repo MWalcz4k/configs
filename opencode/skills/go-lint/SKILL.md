@@ -10,51 +10,43 @@ compatibility: opencode
 
 # Go: Linting
 
-## Required Workflow
+After changing Go code, tests included, lint before running tests. Fix every
+finding your change caused, then rerun the same command until it's clean.
 
-After changing Go code, run the project's lint checks before running tests.
-Fix every lint failure caused by the change, then rerun the same lint command
-until it passes.
+## Which command
 
-## Decision Tree
-
-### Step 1: Check the Makefile
-
-Look for a `Makefile` in the project root. If it has a `lint` target, run:
+1. The repo's `AGENTS.md` or `Makefile` defines a lint command (`make lint`): use it.
+2. Otherwise:
 
 ```bash
-make lint
+git fetch origin
+GOTOOLCHAIN=local golangci-lint run --build-tags=integration,component \
+  --new-from-merge-base=origin/<default> ./...
 ```
 
-Do not substitute another command when this target exists.
+Files behind a build tag you don't pass are silently skipped: add any other tag
+your change touches.
 
-### Step 2: Check for golangci-lint
+Most of our repos have no lint config of their own. That doesn't mean "no
+linter": golangci-lint then picks up `~/.golangci.yml`, a copy of the shared
+config CI uses. **Never fall back to only `gofmt` and `go vet`** because a repo
+has no config. Check which one applies with `golangci-lint config path`.
 
-When no `lint` target exists, look for a project `golangci-lint` configuration.
-If it exists, run:
-
-```bash
-golangci-lint run
-```
-
-### Step 3: Fallback
-
-When neither a `lint` target nor a `golangci-lint` configuration exists, run:
-
-```bash
-gofmt -d .
-go vet ./...
-```
-
-`gofmt -d .` must produce no output. Apply formatting with `gofmt -w` only to
-the changed Go files, then rerun the checks.
+- `GOTOOLCHAIN=local` avoids "export data version ... is greater than maximum
+  supported version", which appears when `go.mod` pulls a newer toolchain.
+- Never lint a repo with another repo's `.golangci.yml`. Those are often stale
+  copies, and that has already produced a false "0 issues".
+- CI may pin a newer shared config than your copy. If CI reports something you
+  didn't see, compare the versions, and tell me if `~/.golangci.yml` is behind.
+- If the linter can't run at all, say so, run `gofmt -d .` and `go vet ./...`
+  (also with `-tags=integration`), and report lint as **not run**.
 
 ## Rules
 
-- Run the lint command after every Go-code change, including changes to tests.
-- Fix failures; do not suppress linters or weaken lint configuration merely to
-  make a change pass unless the user explicitly requests it.
-- Do not install lint tools or add dependencies without the user's approval.
-- If the required lint tool is unavailable, report the missing command and run
-  the remaining available checks.
-- Run the test suite only after lint checks pass.
+- Only fix findings on code this change touched. Mention pre-existing ones;
+  don't fix them, and don't call the repo clean if they exist.
+- Don't suppress linters or weaken the config to make a change pass unless I
+  ask. A justified `//nolint:<linter> // reason` is fine for a false positive.
+- Don't apply `--fix` for rules that change behaviour (`errorlint`,
+  `protogetter`) without reading each change.
+- Don't install tools without my approval.

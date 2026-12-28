@@ -55,23 +55,24 @@ Run and write tests for Go projects following best practices.
 
 | Task | Command |
 |------|---------|
-| Run all tests | `go test -tags=integration,component,e2e ./...` |
-| Verbose output | `go test -tags=integration,component,e2e -v ./...` |
-| With coverage | `go test -tags=integration,component,e2e -cover ./...` |
-| With race detection | `go test -tags=integration,component,e2e -race ./...` |
-| Run specific test | `go test -tags=integration,component,e2e -run TestName ./...` |
-| Run benchmarks | `go test -tags=integration,component,e2e -bench=. ./...` |
-| Force re-run | `go test -tags=integration,component,e2e -count=1 ./...` |
+| Run all tests | `go test -tags=integration,component ./...` |
+| Verbose output | `go test -tags=integration,component -v ./...` |
+| With coverage | `go test -tags=integration,component -cover ./...` |
+| With race detection | `go test -tags=integration,component -race ./...` |
+| Run specific test | `go test -tags=integration,component -run TestName ./...` |
+| Run benchmarks | `go test -tags=integration,component -bench=. ./...` |
+| Force re-run | `go test -tags=integration,component -count=1 ./...` |
 
 ## Running Tests
 
-Always run tests with all three build tags:
+To run the whole suite, follow `go-run-tests` (Makefile targets first). When
+calling `go test` directly, always pass the build tags:
 
 ```bash
-go test -tags=integration,component,e2e ./...
+go test -tags=integration,component ./...
 ```
 
-Never omit the tags — tests gated behind `integration`, `component`, or `e2e` build tags will be silently skipped otherwise.
+Never omit the tags — tests gated behind the `integration` or `component` build tags will be silently skipped otherwise.
 
 ---
 
@@ -183,9 +184,7 @@ func newFixture(t *testing.T) *fixture {
 
 # Mocking
 
-- Define interfaces in `interfaces.go`
-- Add `//go:generate mockgen` directive
-- Store mocks in `mock_test.go` with `package foo_test`
+- Setup, directives and file layout: see `go-mocks`
 - `gomock.Any()` when values don't matter
 - `gomock.Eq()` for exact matching in happy path
 - Create new mock controller per test/subtest
@@ -262,7 +261,7 @@ Pattern: Mock domain layer, verify exact arguments, verify error codes.
 | Issue | Cause | Fix |
 |-------|-------|-----|
 | Tests skipped | Missing env vars | Set `TEST_MYSQL_DSN` etc. |
-| Tests silently missing | Forgot build tags | Always use `-tags=integration,component,e2e` |
+| Tests silently missing | Forgot build tags | Always use `-tags=integration,component` |
 | Connection refused | DB not running | Start container, wait for ready |
 | Race detected | Concurrent access | Add mutex or redesign |
 | Flaky tests | Shared state / timing | Use `t.Parallel()`, fix timing |
