@@ -77,6 +77,28 @@ Permission I give in a session covers that kind of action for the rest of that s
 - The shell is zsh on macOS. Quote every glob you pass as an argument (`--include='*.go'`, URLs with `?`): an unquoted one that matches nothing aborts the command and looks like "no results".
 - zsh doesn't split `$var` into words, so `set -- $x` and `$CMD args` silently misbehave. Use arrays or functions, or run the script with `bash`.
 
+## Thread Status Prefix
+
+Start the title of every top-level thread with exactly one status, upper case, in square brackets: `[IN PROGRESS] Fix login redirect`. It tells me from the thread list where I'm needed.
+
+| Status | When |
+|---|---|
+| `[ERROR]` | Something failed and needs me to step in. The last message says what |
+| `[QUESTIONS]` | The work can't go on without my answer, decision or permission |
+| `[IN PROGRESS]` | You, a subagent, or a build/lint/test run you started are working on anything other than a watch |
+| `[MONITORING]` | A live watch is running on metrics, logs, a deploy, or an MR's pipeline, reviews or approvals |
+| `[WAITING]` | Nothing of yours is running, and an outside trigger will resume the thread: a schedule, another thread, an external event |
+| `[MR]` | An MR this thread created or pushed to is open (draft or ready), and nothing is watching it |
+| `[DONE]` | The work is finished: every MR is merged or closed (check live), or the change needed no MR |
+| `[NO CHANGE]` | You answered or investigated, and changed nothing |
+
+- **When to set it:** `[IN PROGRESS]` when you start working on a turn (skip it if you can answer right away), `[QUESTIONS]` before you ask me something and back to `[IN PROGRESS]` once I answer, and the final status just before your last message. Rename only when the status changes.
+- **If several fit,** the one highest in the table wins. But an MR that only needs my review, marking ready or merging is `[MR]`, not `[QUESTIONS]`, and so is one with optional follow-ups or open decisions you already picked a default for.
+- **It describes the thread, not the last turn:** a quick question answered in a thread with an open MR leaves it at `[MR]`.
+- **How, in T3 Code:** get the current title with `t3_thread_list` (`statuses: ["running"]`, `limit: 20`, the entry matching `currentThreadId`), then call `t3_thread_update` with `action: "rename"`. Replace the old status, or put one first if there is none, and keep the rest of the title, including my own renames and tags like `[AUTO]`.
+- **Do it yourself, not through a subagent.** Subagents, and threads another agent started, never rename anything.
+- If the harness has no rename tool, or the call fails, carry on. A project's own status rule wins over this one.
+
 ## Jira Task Tracking
 
 When the work is tied to a Jira task (I named one, it's in the branch name, or you created one), keep its status in sync automatically, without asking:
