@@ -49,6 +49,10 @@ Personal rules that apply to every session, in every harness (Claude Code, OpenC
 - If I'm away or told you not to ask, pick the safest option, carry on, and list the open decisions at the end.
 - End every reply that follows a code change with its real state: `branch · committed? · pushed? · MR link`. Never leave me to ask "is it pushed?".
 
+### After opening an MR
+
+Whenever you open an MR, draft or ready, set up an automation that checks it every hour between 08:00 and 21:00 my time, without asking: this is my standing request to schedule it. The "Hourly check" section of `mr-followup` says how to create it, what a run does, and when to delete it. Subagents, and threads another agent started, leave this to the thread that started them. If the harness can't schedule, say in your reply that nobody is checking the MR.
+
 ### Still ask first
 
 - Merging, pushing to `master`/`main`, or marking a draft MR ready.
@@ -86,9 +90,9 @@ Start the title of every top-level thread with exactly one status, upper case, i
 | `[ERROR]` | Something failed and needs me to step in. The last message says what |
 | `[QUESTIONS]` | The work can't go on without my answer, decision or permission |
 | `[IN PROGRESS]` | You, a subagent, or a build/lint/test run you started are working on anything other than a watch |
-| `[MONITORING]` | A live watch is running on metrics, logs, a deploy, or an MR's pipeline, reviews or approvals |
+| `[MONITORING]` | A live watch I asked for is running on metrics, logs, a deploy, or an MR's pipeline, reviews or approvals |
 | `[WAITING]` | Nothing of yours is running, and an outside trigger will resume the thread: a schedule, another thread, an external event |
-| `[MR]` | An MR this thread created or pushed to is open (draft or ready), and nothing is watching it |
+| `[MR]` | An MR this thread created or pushed to is open (draft or ready). The hourly MR check alone doesn't make it `[MONITORING]` or `[WAITING]` |
 | `[DONE]` | The work is finished: every MR is merged or closed (check live), or the change needed no MR |
 | `[NO CHANGE]` | You answered or investigated, and changed nothing |
 
@@ -144,7 +148,7 @@ Your harness lists the available skills. Some have a `*.local.md` file next to `
 
 - `go-idioms` before writing Go, `go-test` before writing tests, `go-lint` and `go-run-tests` after changing Go
 - `commit` before a commit, `gitlab-mr` before writing an MR description
-- `mr-followup` when an MR has review comments, or when I say "babysit"
+- `mr-followup` after opening an MR, when an MR has review comments, or when I say "babysit"
 - `monitor` when I ask you to watch or monitor anything
 - `jira-task` before creating a Jira task
 
