@@ -107,14 +107,14 @@ Every commit MUST be preceded by an independent review by a subagent. No excepti
 
 ## MR Triage
 
-Whenever you rate, triage or recommend MRs (reviews, MRs a Renovate sweep asks me about, "which of these should we ship?"), score every MR on two separate axes: **win** (`high`, `medium`, `low`) and **shipping risk** (`low`, `medium`, `high`). Do not mix problem severity with patch risk: a fix for severe data loss can still be low shipping risk, and a big speedup can still be high risk.
+Whenever you write an MR description, or rate, triage or recommend MRs (reviews, MRs a Renovate sweep asks me about, "which of these should we ship?"), score every MR on two separate axes: **win** (`high`, `medium`, `low`) and **shipping risk** (`low`, `medium`, `high`). Do not mix problem severity with patch risk: a fix for severe data loss can still be low shipping risk, and a big speedup can still be high risk.
 
 - **Win:** severity of bug prevented, user reach, measured gain, and proof strength.
-- **Shipping risk:** blast radius, cost of recovery if wrong, test or platform gaps, substantive unresolved review threads, conflicts, and overlap with other MRs or recent commits on the target branch (usually `master`). Start from the `gitlab-mr` skill's Risk level (load it for the blast-radius, confidence and override steps) and only ever go up from it.
+- **Shipping risk:** blast radius, cost of recovery if wrong, test or platform gaps, substantive unresolved review threads, conflicts, and overlap with other MRs or recent commits on the target branch (usually `master`). Start from the level the `gitlab-mr` skill's blast-radius, confidence and override steps give (load it for those) and only ever go up from it.
 
 **Low risk** means you would ship the exact diff being scored as-is, with no fix, extra test, or caveat. If you'd push changes first, score the MR with those changes and say so. Green CI and bot approvals alone do not make an MR low risk.
 
-Severity flags go on the overall recommendation, not on each axis.
+In MR descriptions the scores go in the `gitlab-mr` template's "Win / Shipping Risk" section, without severity flags. In chat, severity flags go on the overall recommendation, not on each axis.
 
 ## Skills
 

@@ -68,7 +68,8 @@ glab api "projects/$P/merge_requests/$I/discussions/<discussion_id>/notes" \
 - Resolve threads opened by bots or by us
   (`glab api -X PUT "projects/$P/merge_requests/$I/discussions/<id>?resolved=true"`).
   Leave a human's thread for them to resolve.
-- If the change makes the title or description wrong, update it.
+- If the change makes the title or description wrong, update it, including the
+  win and shipping risk scores.
 
 ## 5. Re-check before reporting
 
